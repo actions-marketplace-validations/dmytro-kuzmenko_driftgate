@@ -1,5 +1,8 @@
-name: Driftgate
+name: Driftgate LLM Eval Gate
 description: Compare an evaluation suite with its committed baseline.
+branding:
+  icon: shield
+  color: blue
 inputs:
   suite:
     description: Path to the suite YAML file.
