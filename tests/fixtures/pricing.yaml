@@ -1,0 +1,4 @@
+gpt-*:
+  input_per_mtok: 2
+  cached_input_per_mtok: 1
+  output_per_mtok: 4

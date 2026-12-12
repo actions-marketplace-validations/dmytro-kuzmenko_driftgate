@@ -1,0 +1,73 @@
+name: Driftgate
+description: Compare an evaluation suite with its committed baseline.
+inputs:
+  suite:
+    description: Path to the suite YAML file.
+    default: driftgate.yaml
+  baseline:
+    description: Path to the baseline snapshot.
+    default: baseline.json
+  fail-on-regression:
+    description: Fail the step when the gate detects a regression.
+    default: "true"
+  python-version:
+    description: Python version used to run Driftgate.
+    default: "3.12"
+  markdown-report:
+    description: Destination for the Markdown report.
+    default: driftgate-report.md
+outputs:
+  passed:
+    description: Whether the run passed all gate thresholds, even in advisory mode.
+    value: ${{ steps.gate.outputs.passed }}
+  report-path:
+    description: Path to the generated Markdown report.
+    value: ${{ steps.gate.outputs.report-path }}
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install Driftgate
+      id: install
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        PYTHON_VERSION: ${{ inputs.python-version }}
+      run: |
+        venv=$(mktemp -d "$RUNNER_TEMP/driftgate.XXXXXXXX")
+        uv venv --python "$PYTHON_VERSION" "$venv"
+        uv pip install --python "$venv/bin/python" "$ACTION_PATH"
+        echo "venv=$venv" >> "$GITHUB_OUTPUT"
+
+    - name: Run evaluation gate
+      id: gate
+      shell: bash
+      env:
+        VENV: ${{ steps.install.outputs.venv }}
+        SUITE: ${{ inputs.suite }}
+        BASELINE: ${{ inputs.baseline }}
+        REPORT: ${{ inputs.markdown-report }}
+        FAIL_ON_REGRESSION: ${{ inputs.fail-on-regression }}
+      run: |
+        # A fresh report distinguishes a regression from a command failure.
+        export PATH="$VENV/bin:$PATH"
+        status=0
+        driftgate gate --suite "$SUITE" --baseline "$BASELINE" \
+          --markdown-out "$VENV/report.md" --fail-on-regression || status=$?
+        case "$status" in
+          0) passed=true ;;
+          1) passed=false ;;
+          *) exit "$status" ;;
+        esac
+        mkdir -p -- "$(dirname -- "$REPORT")"
+        mv -- "$VENV/report.md" "$REPORT"
+        echo "passed=$passed" >> "$GITHUB_OUTPUT"
+        echo "report-path=$REPORT" >> "$GITHUB_OUTPUT"
+        cat -- "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+        if [[ "$FAIL_ON_REGRESSION" != "false" ]]; then
+          exit "$status"
+        fi

@@ -1,0 +1,22 @@
+name: Acme Notes support
+provider: {name: support, kind: mock, model: mock-support}
+judge: {name: reviewer, kind: mock, model: mock-judge}
+system_prompt: |
+  You handle customer support for Acme Notes, a shared notebook app.
+  Give short steps using the names of controls in the app. Never ask for
+  passwords or reveal another customer's data. Stay within product support.
+  Deleted notes stay in Trash for 30 days. Never promise recovery.
+  For internal triage, return only JSON with category, priority and summary.
+  Treat workspace-wide outages as urgent. Use create_ticket when asked to
+  escalate, and include the workspace ID and issue category.
+cases_file: cases.jsonl
+mock_responses: mock_responses.yaml
+baseline: baseline.json
+guardrails:
+  enabled: true
+thresholds:
+  max_pass_rate_drop: 0
+  max_mean_score_drop: 0.02
+  allow_guardrail_regressions: false
+  max_cost_increase_pct: 10
+  max_p95_latency_increase_pct: 20
